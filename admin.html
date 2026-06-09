@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Owner Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 30px;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #334155; padding-bottom: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        .card { background: #1e293b; border-radius: 12px; padding: 25px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        h2 { color: #38bdf8; margin-bottom: 15px; font-size: 1.4rem; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #334155; font-size: 14px; }
+        th { background: #0f172a; color: #38bdf8; }
+        .badge { background: #334155; padding: 4px 8px; border-radius: 6px; font-family: monospace; }
+        button { background: #0284c7; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        button:hover { background: #0369a1; }
+        .btn-danger { background: #dc2626; margin-top: 15px; width: 100%; }
+        .btn-danger:hover { background: #b91c1c; }
+        .hidden-view { display: none !important; }
+        #pinScreen { text-align: center; margin-top: 150px; }
+        #pinScreen input { padding: 12px; font-size: 18px; text-align: center; border-radius: 6px; border: none; margin-bottom: 15px; width: 200px; }
+    </style>
+</head>
+<body>
+    <div id="pinScreen">
+        <h2>Enter Master Control PIN</h2>
+        <input type="password" id="adminPin" placeholder="••••"><br>
+        <button onclick="verifyPin()">Unlock Dashboard</button>
+    </div>
+
+    <div class="container hidden-view" id="adminContent">
+        <div class="header">
+            <h1>🛡️ SYSTEM OWNER CONTROL CENTRE</h1>
+            <span id="serverStatus" style="color:#65a30d; font-weight:bold;">📡 Server Syncing Live</span>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h2>🏆 Current Winner Standing</h2>
+                <div id="winnerDiv" style="font-size: 1.2rem; font-weight: bold; padding: 15px; background: #0f172a; border-radius: 8px;">
+                    Awaiting results...
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>⚠️ Data Security & Controls</h2>
+                <div id="duplicateAlert" style="margin-bottom: 10px;">Click Audit below to scan database integrity.</div>
+                <button onclick="checkDuplicates()">🔍 Audit Records</button>
+                <button class="btn-danger" onclick="resetSystem()">🚨 Wipe All System Network Data</button>
+            </div>
+
+            <div class="card" style="grid-column: span 2;">
+                <h2>👥 LINK TRACKER (Live Network Master Traffic)</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>TIME</th>
+                            <th>VOTER NAME</th>
+                            <th>ID NUMBER</th>
+                            <th>COUNTY</th>
+                            <th>PRESIDENT</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ownerAuditBody">
+                        <tr><td colspan="5" style="text-align:center; color:#64748b;">No sync feed captured yet.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Global State ---
+        let votes = [];
+        let registeredUsers = [];
+        let socket = null;
+        
+        const ADMIN_PIN = "1234";
+        const SYNC_CHANNEL_ID = "kenya_digital_voting_channel_room_secure";
+        const WS_URL = `wss://socketsbay.com/wss/v2/${SYNC_CHANNEL_ID}/demo/`;
+
+        // --- Admin Authentication ---
+        function verifyPin() {
+            if(document.getElementById('adminPin').value === ADMIN_PIN) {
+                document.getElementById('pinScreen').classList.add('hidden-view');
+                document.getElementById('adminContent').classList.remove('hidden-view');
+                connectToLiveSyncServer();
+            } else {
+                alert("Access Denied: Invalid PIN");
+            }
+        }
+
+        // --- WebSocket Logic ---
+        function connectToLiveSyncServer() {
+            if (socket && socket.readyState === WebSocket.OPEN) return;
+            
+            socket = new WebSocket(WS_URL);
+            
+            socket.onopen = () => {
+                document.getElementById('serverStatus').textContent = "📡 Server Syncing Live";
+                document.getElementById('serverStatus').style.color = "#65a30d";
+                broadcastMessage({ type: "SYNC_REQUEST" });
+            };
+            
+            socket.onerror = () => {
+                document.getElementById('serverStatus').textContent = "⚠️ Server Sync Error";
+                document.getElementById('serverStatus').style.color = "#ef4444";
+            };
+            
+            socket.onclose = () => {
+                document.getElementById('serverStatus').textContent = "🔌 Reconnecting...";
+                document.getElementById('serverStatus').style.color = "#f59e0b";
+                socket = null;
+                setTimeout(connectToLiveSyncServer, 3000);
+            };
+            
+            socket.onmessage = (event) => {
+                try {
+                    const packet = JSON.parse(event.data);
+                    
+                    if (packet.type === "SYNC_REQUEST") {
+                        broadcastMessage({ 
+                            type: "SYNC_RESPONSE", 
+                            votes: votes, 
+                            registeredUsers: registeredUsers 
+                        });
+                    } 
+                    else if (packet.type === "SYNC_RESPONSE") {
+                        let changed = false;
+                        if (packet.votes && Array.isArray(packet.votes)) {
+                            packet.votes.forEach(v => {
+                                if (!votes.some(existing => existing.voterId === v.voterId)) {
+                                    votes.push(v);
+                                    changed = true;
+                                }
+                            });
+                        }
+                        if (packet.registeredUsers && Array.isArray(packet.registeredUsers)) {
+                            packet.registeredUsers.forEach(u => {
+                                if (!registeredUsers.some(existing => existing.id === u.id)) {
+                                    registeredUsers.push(u);
+                                    changed = true;
+                                }
+                            });
+                        }
+                        if (changed) {
+                            updateAdminUI();
+                        }
+                    } 
+                    else if (packet.type === "VOTE_CAST") {
+                        if (!votes.some(v => v.voterId === packet.vote.voterId)) {
+                            votes.push(packet.vote);
+                            updateAdminUI();
+                        }
+                    }
+                    else if (packet.type === "USER_REGISTERED") {
+                        if (!registeredUsers.some(u => u.id === packet.user.id)) {
+                            registeredUsers.push(packet.user);
+                            // No UI update needed for admin user list, but we keep for consistency
+                        }
+                    }
+                    else if (packet.type === "SYSTEM_WIPED") {
+                        votes = []; 
+                        registeredUsers = []; 
+                        updateAdminUI();
+                    }
+                } catch (e) { 
+                    console.error("Error processing message:", e); 
+                }
+            };
+        }
+
+        function broadcastMessage(obj) {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify(obj));
+            }
+        }
+
+        // --- Admin UI Logic ---
+        function updateAdminUI() {
+            const auditBody = document.getElementById('ownerAuditBody');
+            if(votes.length === 0) {
+                auditBody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No traffic logged.</td></tr>';
+                document.getElementById('winnerDiv').textContent = "No data yet.";
+                return;
+            }
+
+            // Render table with latest votes first
+            auditBody.innerHTML = '';
+            [...votes].reverse().forEach(v => {
+                const row = auditBody.insertRow();
+                row.innerHTML = `
+                    <td><span class="badge">${new Date(v.timestamp).toLocaleTimeString()}</span></td>
+                    <td><strong>${escapeHtml(v.voterName)}</strong></td>
+                    <td><span class="badge">${escapeHtml(v.voterId)}</span></td>
+                    <td>${escapeHtml(v.county)}</td>
+                    <td style="color:#38bdf8;">${escapeHtml(v.candidate)}</td>
+                `;
+            });
+
+            // Calculate winner
+            const tally = {};
+            votes.forEach(v => { tally[v.candidate] = (tally[v.candidate] || 0) + 1; });
+            let maxVotes = 0; 
+            let leader = "None";
+            
+            for(let [cand, count] of Object.entries(tally)) {
+                if(count > maxVotes) { 
+                    maxVotes = count; 
+                    leader = cand; 
+                }
+            }
+            document.getElementById('winnerDiv').innerHTML = `🏆 ${escapeHtml(leader)} <br> <small style="color:#64748b;">with ${maxVotes} votes</small>`;
+        }
+
+        // Simple XSS prevention
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/[&<>]/g, function(m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                return m;
+            });
+        }
+
+        // Integrity audit for duplicate votes by ID
+        function checkDuplicates() {
+            const seen = {}; 
+            const issues = [];
+            votes.forEach(v => { 
+                if (seen[v.voterId]) {
+                    if (!issues.includes(v.voterId)) issues.push(v.voterId);
+                } else {
+                    seen[v.voterId] = true; 
+                }
+            });
+            
+            const alertBox = document.getElementById('duplicateAlert');
+            if (issues.length > 0) {
+                alertBox.innerHTML = `<span style="color:#ef4444;">🚨 Breach: Duplicate detected from IDs: ${issues.join(', ')}</span>`;
+            } else {
+                alertBox.innerHTML = '<span style="color:#22c55e;">✓ Data Verification Passed. No breaches.</span>';
+            }
+        }
+
+        // Wipe all data across the network
+        function resetSystem() {
+            if (confirm("WARNING: This will permanently wipe all logs on all voter screens across the network! Continue?")) {
+                broadcastMessage({ type: "SYSTEM_WIPED" });
+                votes = []; 
+                registeredUsers = []; 
+                updateAdminUI();
+                alert("Network database wiped successfully.");
+            }
+        }
+    </script>
+</body>
+</html>

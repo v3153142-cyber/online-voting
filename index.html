@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Voting And Real-time Analysis</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #001677 0%, #0105f7 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .role-toggle-container {
+            margin-top: 15px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+        }
+
+        .card h2 {
+            color: #152b8b;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 10px;
+        }
+
+        .vote-form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        input, select {
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .input-hint {
+            font-size: 11px;
+            color: #666;
+            margin-top: 2px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.3s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .hidden-view {
+            display: none !important;
+        }
+
+        .results-table {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        th {
+            background: #f5f5f5;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .winner-badge {
+            background: #ffd700;
+            color: #333;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .stat-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            margin-top: 5px;
+            opacity: 0.9;
+        }
+
+        .chart-container {
+            margin-top: 25px;
+            position: relative;
+            height: 320px;
+            width: 100%;
+        }
+
+        .alert {
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .vote-success-panel {
+            text-align: center;
+            padding: 10px 5px;
+        }
+
+        .success-icon {
+            font-size: 3.5em;
+            color: #28a745;
+            margin-bottom: 10px;
+            animation: popIn 0.4s ease-out;
+        }
+
+        .receipt-box {
+            background: #f8fafc;
+            border: 2px dashed #cbd5e1;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        .receipt-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            border-bottom: 1px dashed #e2e8f0;
+            padding-bottom: 4px;
+        }
+
+        .receipt-row:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+        }
+
+        .audit-badge {
+            background-color: #e2e8f0;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-weight: bold;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.6); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🗳️ DIGITAL VOTING & ANALYSIS</h1>
+            <p>Real time voting, counting and analysis <span id="serverStatus" style="font-size: 12px; margin-left: 10px; background: rgba(255,255,255,0.2); padding: 3px 8px; border-radius: 10px; font-weight: bold; color: #ffcc00;">📡 Initializing Server...</span></p>
+            
+            <div class="role-toggle-container">
+                <div id="userSessionDisplay" class="session-info hidden-view">
+                    <span>Active User: <strong id="sessionUserName">None</strong></span>
+                    <button onclick="handleLogout()" style="padding: 4px 10px; background: #e53e3e; font-size:12px; border-radius:12px; border:none; color:white; cursor:pointer;">Logout</button>
+                </div>
+            </div>
+        </div>   
+
+        <div class="dashboard" id="authDashboard">
+            <div class="card" id="registrationSection">
+                <h2>📝 Create Account</h2>
+                <div class="vote-form">
+                    <div class="form-group">
+                        <label for="regName">FULL NAMES ON ID</label>
+                        <input type="text" id="regName" placeholder="SURNAME FIRST MIDDLE" required style="text-transform: uppercase;">
+                        <div class="input-hint">Provide at least two official names matching your ID card.</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="regId">ID NUMBER</label>
+                        <input type="text" id="regId" placeholder="e.g. 465930070" required maxlength="14">
+                        <div class="input-hint">Must contain valid digits registered by the Republic of Kenya.</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="regCounty">COUNTY OF REGISTRATION</label>
+                        <select id="regCounty" required>
+                            <option value="" disabled selected>Select Your County</option>
+                            <option value="BUNGOMA">BUNGOMA</option>
+                            <option value="BARINGO">BARINGO</option>
+                            <option value="BOMET">BOMET</option>
+                            <option value="BUSIA">BUSIA</option>
+                            <option value="EMBU">EMBU</option>
+                            <option value="EL GEYO MARAKWET">EL GEYO MARAKWET</option>
+                            <option value="KAJIADO">KAJIADO</option>
+                            <option value="KAKAMEGA">KAKAMEGA</option>
+                            <option value="KERICHO">KERICHO</option>
+                            <option value="KIAMBU">KIAMBU</option>
+                            <option value="KIRINYAGA">KIRINYAGA</option>
+                            <option value="KILIFI">KILIFI</option>
+                            <option value="KWALE">KWALE</option>
+                            <option value="KITUI">KITUI</option>
+                            <option value="KISUMU">KISUMU</option>
+                            <option value="KISII">KISII</option>
+                            <option value="MAKUENI">MAKUENI</option>
+                            <option value="MACHAKOS">MACHAKOS</option>
+                            <option value="MOMBASA">MOMBASA</option>
+                            <option value="MANDERA">MANDERA</option>
+                            <option value="MURANGA">MURANGA</option>
+                            <option value="MARSABIT">MARSABIT</option>
+                            <option value="MERU">MERU</option>
+                            <option value="MIGORI">MIGORI</option>
+                            <option value="NAROK">NAROK</option>
+                            <option value="NYANDARUA">NYANDARUA</option>
+                            <option value="NYAMIRA">NYAMIRA</option>
+                            <option value="NYERI">NYERI</option>
+                            <option value="NANDI">NANDI</option>
+                            <option value="SIAYA">SIAYA</option>
+                            <option value="SAMBURU">SAMBURU</option>
+                            <option value="TAITA TAVETA">TAITA TAVETA</option>
+                            <option value="THARAKA-NITHI">THARAKA-NITHI</option>
+                            <option value="TANA RIVER">TANA RIVER</option>
+                            <option value="TRANS ZOIA">TRANS ZOIA</option>
+                            <option value="UASIN GISHU">UASIN GISHU</option>
+                            <option value="VIHIGA">VIHIGA</option>
+                            <option value="WAJIR">WAJIR</option>
+                            <option value="WEST POKOT">WEST POKOT</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="regPassword">CREATE PASSWORD</label>
+                        <input type="password" id="regPassword" placeholder="Minimum 6 characters" required>
+                    </div>
+
+                    <button onclick="handleRegistration()">Register Account</button>
+                </div>
+                <div id="regAlert" class="alert"></div>
+            </div>
+
+            <div class="card hidden-view" id="loginSection">
+                <h2>🔐 Voter Login</h2>
+                <div class="vote-form">
+                    <div class="form-group">
+                        <label for="loginId">ID NUMBER</label>
+                        <input type="text" id="loginId" placeholder="Enter your ID number" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="loginPassword">PASSWORD</label>
+                        <input type="password" id="loginPassword" placeholder="Enter your password" required>
+                    </div>
+
+                    <button onclick="handleLogin()">Login to Dashboard</button>
+                </div>
+                <div id="loginAlert" class="alert"></div>
+            </div>
+        </div>
+
+        <div class="dashboard hidden-view" id="voterDashboard">
+            <div class="card">
+                <h2>🗳️ Secure Ballot Unit</h2>
+                <div class="vote-form" id="activeVoteForm">
+                    <div class="form-group">
+                        <label>VOTER IDENTIFICATION</label>
+                        <input type="text" id="voterNameDisplay" readonly style="background:#f1f5f9; font-weight:bold; color:#475569;">
+                    </div>
+                    <div class="form-group">
+                        <label>NATIONAL ID TOKEN</label>
+                        <input type="text" id="voterIdDisplay" readonly style="background:#f1f5f9; color:#475569; font-family:monospace;">
+                    </div>
+                    <div class="form-group">
+                        <label>VOTING JURISDICTION (COUNTY)</label>
+                        <input type="text" id="voterCountyDisplay" readonly style="background:#f1f5f9; color:#475569;">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="candidateSelect">CANDIDATE</label>
+                        <select id="candidateSelect" required>
+                            <option value="" disabled selected>Select Candidate</option>
+                            <option value="WILLIAM SAMOEI RUTO">WILLIAM SAMOEI RUTO</option>
+                            <option value="STEPHEN KALONZO MUSYOKA">STEPHEN KALONZO MUSYOKA</option>
+                            <option value="EDWIN SIFUNA">EDWIN SIFUNA</option>
+                            <option value="NDINDI NYORO">NDINDI NYORO</option>
+                            <option value="RIGATHI GACHAGUA">RIGATHI GACHAGUA</option>
+                            <option value="FRED MATIANGI">FRED MATIANGI</option>
+                        </select>
+                    </div>
+                    <button onclick="castVote()">Click Here to Vote</button>
+                </div>
+                <div id="voteAlert" class="alert"></div>
+
+                <div class="vote-success-panel hidden-view" id="voteSuccessReceipt">
+                    <div class="success-icon">✅</div>
+                    <h3 style="color: #28a745;">Vote Success!</h3>
+                    
+                    <div class="receipt-box">
+                        <div class="receipt-row"><strong>ID NO::</strong> <span class="audit-badge" id="rcptTrackId">--</span></div>
+                        <div class="receipt-row"><strong>Voter Name:</strong> <span id="rcptName">--</span></div>
+                        <div class="receipt-row"><strong>National ID:</strong> <span id="rcptId">--</span></div>
+                        <div class="receipt-row"><strong>County:</strong> <span id="rcptCounty">--</span></div>
+                        <div class="receipt-row"><strong>President:</strong> <strong id="rcptChoice" style="color: #152b8b;">--</strong></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>📊 Live Standings</h2>
+                <div class="results-table">
+                    <table id="resultsTable">
+                        <thead>
+                            <tr>
+                                <th>Position</th>
+                                <th>Candidate</th>
+                                <th>Votes</th>
+                                <th>Percentage</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultsBody">
+                            <tr>
+                                <td colspan="5" style="text-align: center;">No votes yet</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>📈 System Statistics</h2>
+                <div class="stats-grid" id="statsGrid">
+                    <div class="stat-box">
+                        <div class="stat-number" id="totalVoters">0</div>
+                        <div class="stat-label">Registered Accounts</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-number" id="totalVotes">0</div>
+                        <div class="stat-label">Total Votes Cast</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-number" id="turnout">0%</div>
+                        <div class="stat-label">Turnout Rate</div>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="voteChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Global State ---
+        let votes = [];
+        let registeredUsers = [];
+        let currentUser = null;
+        let chart = null;
+        let socket = null;
+
+        const candidates = ['WILLIAM SAMOEI RUTO', 'STEPHEN KALONZO MUSYOKA', 'EDWIN SIFUNA', 'NDINDI NYORO', 'RIGATHI GACHAGUA', 'FRED MATIANGI'];
+        const SYNC_CHANNEL_ID = "kenya_digital_voting_channel_room_secure"; 
+        const WS_URL = `wss://socketsbay.com/wss/v2/${SYNC_CHANNEL_ID}/demo/`;
+
+        // --- Helpers ---
+        function saveSystemData() {
+            localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
+            localStorage.setItem('voteDataLogs', JSON.stringify(votes));
+            if(currentUser) {
+                localStorage.setItem('currentUserSession', JSON.stringify(currentUser));
+            } else {
+                localStorage.removeItem('currentUserSession');
+            }
+        }
+
+        function loadSystemData() {
+            const storedUsers = localStorage.getItem('registeredUsers');
+            const storedVotes = localStorage.getItem('voteDataLogs');
+            const storedUser = localStorage.getItem('currentUserSession');
+            
+            registeredUsers = storedUsers ? JSON.parse(storedUsers) : [];
+            votes = storedVotes ? JSON.parse(storedVotes) : [];
+            currentUser = storedUser ? JSON.parse(storedUser) : null;
+        }
+
+        function broadcastMessage(obj) {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify(obj));
+            }
+        }
+
+        function showAuthAlert(element, message, type) {
+            element.className = `alert alert-${type}`;
+            element.textContent = message;
+            element.style.display = 'block';
+            setTimeout(() => { element.style.display = 'none'; }, 5000);
+        }
+
+        // --- WebSocket Logic ---
+        function connectToLiveSyncServer() {
+            if (socket && socket.readyState === WebSocket.OPEN) return;
+            
+            socket = new WebSocket(WS_URL);
+
+            socket.onopen = () => {
+                document.getElementById('serverStatus').textContent = "🟢 Server Online / Sync Active";
+                document.getElementById('serverStatus').style.color = "#00ff00";
+                broadcastMessage({ type: "SYNC_REQUEST" });
+            };
+
+            socket.onerror = () => {
+                document.getElementById('serverStatus').textContent = "🔴 Server Connection Error";
+                document.getElementById('serverStatus').style.color = "#ff3333";
+            };
+
+            socket.onclose = () => {
+                document.getElementById('serverStatus').textContent = "🟡 Server Reconnecting...";
+                document.getElementById('serverStatus').style.color = "#ffcc00";
+                socket = null;
+                setTimeout(connectToLiveSyncServer, 3000);
+            };
+
+            socket.onmessage = (event) => {
+                try {
+                    const packet = JSON.parse(event.data);
+                    let dataChanged = false;
+                    
+                    if (packet.type === "SYNC_REQUEST") {
+                        broadcastMessage({
+                            type: "SYNC_RESPONSE",
+                            votes: votes,
+                            registeredUsers: registeredUsers
+                        });
+                    }
+                    else if (packet.type === "SYNC_RESPONSE") {
+                        // Merge users
+                        if (packet.registeredUsers && Array.isArray(packet.registeredUsers)) {
+                            packet.registeredUsers.forEach(u => {
+                                if (!registeredUsers.some(existing => existing.id === u.id)) {
+                                    registeredUsers.push(u);
+                                    dataChanged = true;
+                                }
+                            });
+                        }
+                        // Merge votes
+                        if (packet.votes && Array.isArray(packet.votes)) {
+                            packet.votes.forEach(v => {
+                                if (!votes.some(existing => existing.voterId === v.voterId)) {
+                                    votes.push(v);
+                                    dataChanged = true;
+                                }
+                            });
+                        }
+                        if (dataChanged) {
+                            saveSystemData();
+                            updateDisplayEngine();
+                            evaluateRoutingView();
+                        }
+                    } 
+                    else if (packet.type === "VOTE_CAST") {
+                        if (!votes.some(v => v.voterId === packet.vote.voterId)) {
+                            votes.push(packet.vote);
+                            saveSystemData();
+                            updateDisplayEngine();
+                            evaluateRoutingView();
+                            triggerNotification(packet.vote);
+                        }
+                    } 
+                    else if (packet.type === "USER_REGISTERED") {
+                        if (!registeredUsers.some(u => u.id === packet.user.id)) {
+                            registeredUsers.push(packet.user);
+                            saveSystemData();
+                            updateDisplayEngine();
+                            evaluateRoutingView();
+                        }
+                    }
+                    else if (packet.type === "SYSTEM_WIPED") {
+                        votes = [];
+                        registeredUsers = [];
+                        if (currentUser) {
+                            // If current user exists, keep them but clear votes? Better to log out or preserve? 
+                            // For integrity, we'll log out the user.
+                            currentUser = null;
+                            localStorage.removeItem('currentUserSession');
+                        }
+                        saveSystemData();
+                        updateDisplayEngine();
+                        evaluateRoutingView();
+                        alert("System administrator has reset the voting database.");
+                    }
+                } catch (e) {
+                    console.error("WebSocket message error:", e);
+                }
+            };
+        }
+
+        function triggerNotification(vote) {
+            try {
+                let context = new (window.AudioContext || window.webkitAudioContext)();
+                let osc = context.createOscillator();
+                let gain = context.createGain();
+                osc.connect(gain);
+                gain.connect(context.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, context.currentTime);
+                osc.frequency.setValueAtTime(659.25, context.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.12, context.currentTime);
+                osc.start();
+                osc.stop(context.currentTime + 0.3);
+            } catch (err) {}
+
+            if (window.Notification && Notification.permission === "granted") {
+                new Notification("🗳️ New Ballot Logged!", {
+                    body: `${vote.voterName} from ${vote.county} has voted for ${vote.candidate}.`,
+                    icon: "https://img.icons8.com/color/96/ballot-box.png"
+                });
+            }
+        }
+
+        // --- UI Logic ---
+        async function verifyWithGovernmentRegistry(nationalId) {
+            const idPattern = /^(\d{7,8})$/;
+            if (!idPattern.test(nationalId)) {
+                return { isValid: false, reason: "ID format does not conform to Republic of Kenya National ID database parameters." };
+            }
+            return { isValid: true };
+        }
+
+        function evaluateRoutingView() {
+            const authDash = document.getElementById('authDashboard');
+            const voterDash = document.getElementById('voterDashboard');
+            const sessionDisplay = document.getElementById('userSessionDisplay');
+            const loginSection = document.getElementById('loginSection');
+            
+            const activeVoteForm = document.getElementById('activeVoteForm');
+            const voteSuccessReceipt = document.getElementById('voteSuccessReceipt');
+
+            authDash.classList.add('hidden-view');
+            voterDash.classList.add('hidden-view');
+            sessionDisplay.classList.add('hidden-view');
+
+            if (currentUser) {
+                voterDash.classList.remove('hidden-view');
+                sessionDisplay.classList.remove('hidden-view');
+                
+                document.getElementById('sessionUserName').textContent = currentUser.name;
+                document.getElementById('voterNameDisplay').value = currentUser.name;
+                document.getElementById('voterIdDisplay').value = currentUser.id;
+                document.getElementById('voterCountyDisplay').value = currentUser.county;
+
+                const userExistingVote = votes.find(v => v.voterId === currentUser.id);
+                if (userExistingVote) {
+                    activeVoteForm.classList.add('hidden-view');
+                    
+                    document.getElementById('rcptTrackId').textContent = 'BALLOT-TX-' + userExistingVote.voterId.substring(0,4);
+                    document.getElementById('rcptName').textContent = userExistingVote.voterName;
+                    document.getElementById('rcptId').textContent = 'XXXXX' + userExistingVote.voterId.slice(-3);
+                    document.getElementById('rcptCounty').textContent = userExistingVote.county;
+                    document.getElementById('rcptChoice').textContent = userExistingVote.candidate;
+                    
+                    voteSuccessReceipt.classList.remove('hidden-view');
+                } else {
+                    activeVoteForm.classList.remove('hidden-view');
+                    voteSuccessReceipt.classList.add('hidden-view');
+                }
+
+            } else {
+                authDash.classList.remove('hidden-view');
+                if (registeredUsers.length === 0) {
+                    loginSection.classList.add('hidden-view');
+                } else {
+                    loginSection.classList.remove('hidden-view');
+                }
+            }
+        }
+
+        async function handleRegistration() {
+            const nameInput = document.getElementById('regName').value.trim().toUpperCase();
+            const idInput = document.getElementById('regId').value.trim();
+            const countyInput = document.getElementById('regCounty').value;
+            const passwordInput = document.getElementById('regPassword').value;
+            const alertDiv = document.getElementById('regAlert');
+            const loginSection = document.getElementById('loginSection');
+
+            if (!nameInput || !idInput || !countyInput || !passwordInput) {
+                showAuthAlert(alertDiv, "Fill all registration fields!", "error");
+                return;
+            }
+
+            const namePattern = /^[A-Z]{2,}(?:\s+[A-Z]{2,})+$/;
+            if (!namePattern.test(nameInput)) {
+                showAuthAlert(alertDiv, "Invalid name! Provide at least two names matching your legal ID.", "error");
+                return;
+            }
+
+            if (passwordInput.length < 6) {
+                showAuthAlert(alertDiv, "Password must be at least 6 characters long.", "error");
+                return;
+            }
+
+            const verificationStatus = await verifyWithGovernmentRegistry(idInput);
+            if (!verificationStatus.isValid) {
+                showAuthAlert(alertDiv, `Registry Error: ${verificationStatus.reason}`, "error");
+                return;
+            }
+
+            if (registeredUsers.some(user => user.id === idInput)) {
+                showAuthAlert(alertDiv, `Account already exists for ID Number: ${idInput}`, "error");
+                return;
+            }
+
+            const newUser = {
+                name: nameInput,
+                id: idInput,
+                county: countyInput,
+                password: passwordInput
+            };
+
+            registeredUsers.push(newUser);
+            saveSystemData();
+            
+            broadcastMessage({ type: "USER_REGISTERED", user: newUser });
+
+            showAuthAlert(alertDiv, "Registration successful! You can now use the login panel below.", "success");
+            loginSection.classList.remove('hidden-view');
+
+            document.getElementById('regName').value = '';
+            document.getElementById('regId').value = '';
+            document.getElementById('regCounty').selectedIndex = 0;
+            document.getElementById('regPassword').value = '';
+            updateDisplayEngine();
+        }
+
+        function handleLogin() {
+            const idInput = document.getElementById('loginId').value.trim();
+            const passwordInput = document.getElementById('loginPassword').value;
+            const alertDiv = document.getElementById('loginAlert');
+
+            if (!idInput || !passwordInput) {
+                showAuthAlert(alertDiv, "Please enter both ID and Password.", "error");
+                return;
+            }
+
+            const user = registeredUsers.find(u => u.id === idInput);
+
+            if (!user || user.password !== passwordInput) {
+                showAuthAlert(alertDiv, "Authentication failed.", "error");
+                return;
+            }
+
+            currentUser = { name: user.name, id: user.id, county: user.county };
+            saveSystemData();
+            
+            document.getElementById('loginId').value = '';
+            document.getElementById('loginPassword').value = '';
+            
+            evaluateRoutingView();
+            updateDisplayEngine();
+        }
+
+        function handleLogout() {
+            currentUser = null;
+            localStorage.removeItem('currentUserSession');
+            evaluateRoutingView();
+        }
+
+        function castVote() {
+            if (!currentUser) {
+                alert("Session Expired. Please log in again.");
+                handleLogout();
+                return;
+            }
+
+            const candidate = document.getElementById('candidateSelect').value;
+            const alertDiv = document.getElementById('voteAlert');
+
+            if (!candidate) {
+                showAuthAlert(alertDiv, 'Please choose a candidate.', 'error');
+                return;
+            }
+
+            const hasVoted = votes.some(v => v.voterId === currentUser.id);
+            if (hasVoted) {
+                showAuthAlert(alertDiv, `ValidationError: ID ${currentUser.id} has already voted! Access denied.`, 'error');
+                return;
+            }
+
+            const processedVote = {
+                voterId: currentUser.id,
+                voterName: currentUser.name,
+                county: currentUser.county,
+                candidate: candidate,
+                position: "President",
+                timestamp: new Date().toISOString()
+            };
+            
+            votes.push(processedVote);
+            saveSystemData();
+
+            broadcastMessage({ type: "VOTE_CAST", vote: processedVote });
+
+            document.getElementById('activeVoteForm').classList.add('hidden-view');
+            
+            document.getElementById('rcptTrackId').textContent = 'BALLOT-TX-' + processedVote.voterId.substring(0,4);
+            document.getElementById('rcptName').textContent = processedVote.voterName;
+            document.getElementById('rcptId').textContent = 'XXXXX' + processedVote.voterId.slice(-3);
+            document.getElementById('rcptCounty').textContent = processedVote.county;
+            document.getElementById('rcptChoice').textContent = processedVote.candidate;
+            
+            document.getElementById('voteSuccessReceipt').classList.remove('hidden-view');
+
+            updateDisplayEngine();
+            document.getElementById('candidateSelect').selectedIndex = 0;
+        }
+
+        function calculateResults() {
+            const tally = {};
+            candidates.forEach(c => tally[c] = 0);
+            votes.forEach(v => {
+                if(tally[v.candidate] !== undefined) tally[v.candidate]++;
+            });
+            return tally;
+        }
+
+        function getWinnerDetails() {
+            const tally = calculateResults();
+            let leadingVotes = 0;
+            let leader = null;
+            
+            for (const [candidate, count] of Object.entries(tally)) {
+                if (count > leadingVotes) {
+                    leadingVotes = count;
+                    leader = candidate;
+                }
+            }
+            return leader && leadingVotes > 0 ? { candidate: leader, votes: leadingVotes } : null;
+        }
+
+        function updateDisplayEngine() {
+            const tally = calculateResults();
+            const totalCast = votes.length;
+            const tbody = document.getElementById('resultsBody');
+            tbody.innerHTML = '';
+            
+            let displaysRows = false;
+            const currentWinner = getWinnerDetails();
+
+            for (const [candidate, count] of Object.entries(tally)) {
+                if (count > 0 || totalCast > 0) {
+                    displaysRows = true;
+                    const percent = totalCast > 0 ? ((count / totalCast) * 100).toFixed(1) : 0;
+                    const row = tbody.insertRow();
+                    row.insertCell(0).textContent = "President";
+                    row.insertCell(1).textContent = candidate;
+                    row.insertCell(2).textContent = count;
+                    row.insertCell(3).textContent = `${percent}%`;
+                    row.insertCell(4).innerHTML = (currentWinner && currentWinner.candidate === candidate) ? '<span class="winner-badge">🏆 Winner</span>' : '';
+                }
+            }
+
+            if (!displaysRows) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">No votes yet</td></tr>';
+            }
+
+            const totalRegistered = registeredUsers.length;
+            document.getElementById('totalVoters').textContent = totalRegistered;
+            document.getElementById('totalVotes').textContent = totalCast;
+            
+            const uniqueVotersWhoVoted = new Set(votes.map(v => v.voterId)).size; 
+            if (totalRegistered > 0) {
+                const calculatedTurnout = ((uniqueVotersWhoVoted / totalRegistered) * 100).toFixed(1);
+                document.getElementById('turnout').textContent = `${calculatedTurnout}%`;
+            } else {
+                document.getElementById('turnout').textContent = '0.0%';
+            }
+
+            createChart();
+        }
+        
+        function createChart() {
+            const canvasElement = document.getElementById('voteChart');
+            if (!canvasElement) return; 
+            
+            const ctx = canvasElement.getContext('2d');
+            const tally = calculateResults();
+            
+            const datasets = {
+                labels: candidates,
+                datasets: [{
+                    label: 'Live Votes Tally',
+                    data: candidates.map(c => tally[c]),
+                    backgroundColor: [
+                        'rgba(102, 126, 234, 0.8)', 'rgba(118, 75, 162, 0.8)',
+                        'rgba(255, 99, 132, 0.8)', 'rgba(54, 162, 235, 0.8)',
+                        'rgba(255, 206, 86, 0.8)', 'rgba(75, 192, 192, 0.8)'
+                    ],
+                    borderColor: '#ffffff',
+                    borderWidth: 2
+                }]
+            };
+
+            if (chart) {
+                chart.destroy();
+            }
+
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: datasets,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { 
+                        y: { 
+                            beginAtZero: true, 
+                            ticks: { 
+                                stepSize: 1,
+                                callback: function(value) { if (value % 1 === 0) { return value; } }
+                            } 
+                        } 
+                    },
+                    plugins: {
+                        legend: {
+                            display: false 
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Initialization ---
+        function init() {
+            loadSystemData();
+            connectToLiveSyncServer();
+            evaluateRoutingView();
+            updateDisplayEngine();
+            
+            if (window.Notification && Notification.permission !== "granted" && Notification.permission !== "denied") {
+                Notification.requestPermission();
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
